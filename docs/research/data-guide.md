@@ -195,6 +195,19 @@ game top speed is observable from this data and is in the same units as the Comb
    0), not a field location. Speed (`s`) is the quantity directly comparable between the two, and in
    the Combine it must come from `s`, not `dis` (the host's answer: use x, y distance if you prefer).
 
+6. **Players are tracked in every NFL season from their draft year on, not only as rookies.** Players
+   with any tracking (preseason, regular season and playoffs) by draft class and season file:
+
+   | Draft class | 2023 file | 2024 file | 2025 file | In every season available |
+   |---|---|---|---|---|
+   | 2023 | 156 | 146 | 125 | 123 of 158 (3 seasons) |
+   | 2024 | n/a | 172 | 159 | 156 of 175 (2 seasons) |
+   | 2025 | n/a | n/a | 164 | 164 of 164 (1 season) |
+
+   Nobody appears before their draft year. The files form a staircase (2023 file: one class; 2025
+   file: all three), and the 2023 class has up to 3 seasons of games, the 2024 class up to 2, and the
+   2025 class 1.
+
 ---
 
 ## 4. Quick checks run along the way
@@ -227,13 +240,73 @@ median 0.20 s to get there. Re-timing that way:
 - **For use:** a sensor 40 time is a usable relative measure only after a motion-onset re-time; do not
   use the raw first-frame-to-last-frame times.
 
-## 5. Next looks (menu; none is a topic)
+## 5. Look A: Combine drill traces by position
 
-See the thread for the current menu. Candidates: (a) Combine drill trace plots by position;
-(b) what each `player_play` outcome column means and how often it is filled; (c) in-game
-speed/acceleration distributions by position and how they compare to Combine speeds; (d) how often
-two tracked players meet on the same snap (OL vs DL, WR vs DB) and whether it is the same pairing;
-(e) a deeper look at the sensor-40 clock (the motion-onset re-time in section 4 is done; what remains is the year drift and the dropped traces).
+Code: `uv run python -m bdb27.drill_figures`. Figures: `reports/figures/drill_paths_by_position.png`
+(paths on the field plane) and `reports/figures/drill_speed_by_position.png` (speed over time).
+Each panel overlays every player (grey) with one typical trace in colour (the trace whose length is
+the drill's median, a fixed rule). One trace per player per drill; speed `s` and positions only.
+
+![Drill paths by position](../../reports/figures/drill_paths_by_position.png)
+![Drill speed by position](../../reports/figures/drill_speed_by_position.png)
+
+**What the drills are.** Each position group has about 7-14 drills (after merging variant spellings):
+WR runs routes (slant, comeback, go, post-corner, and others) and a gauntlet; DB does back-pedal and
+break drills, the W-drill, box drill and line drill; DL does pass rush, wave and hoop drills; OL does
+the 5-yard wave, pass-pro mirror, pass-rush drop, screen and pull drills. The standard 40, 3-cone and
+shuttle are done by every position (section 2 of the audit has coverage).
+
+**What the plots show**
+
+1. **Every player runs the same course in the same place**, so paths overlay tightly and differences
+   between players are real differences (in route shape, depth, cut sharpness), not different
+   coordinates.
+2. **Two kinds of drill, by speed shape.**
+   - *Run-it drills* (WR routes, DL pass rush, OL long pull, DB back-pedal and break): speed climbs
+     smoothly, so speed, acceleration and time carry meaning. Typical top speeds (median per player,
+     5th-95th percentile; yd/s, multiply by 2.045 for mph): WR go route **10.1** (9.7-10.5), WR slant
+     8.3, DB back-pedal and 90-degree break 8.1, DL pass rush 7.7, OL long pull 7.0.
+   - *Cue-paced drills* (OL 5-yard wave and pass-pro mirror, DB W-drill and box drill, DL four-bag and
+     hoop): a long stretch of slow shuffling at 2-4 yd/s following a coach's signals, then a sprint.
+     The OL wave takes a median 15.3 s (25th-75th percentile 13.0-16.3 s) and the sprint starts
+     anywhere from about 7 to 18 s. The host says no cue timing exists for the OL drills, so the slow
+     phase and the total time mix athlete and coach pacing. Only the final sprint is a clean athletic
+     measure.
+3. **Answer to the audit's open question: the end-of-drill sprint is part of the drill.** The host
+   says the OL wave ends with a sprint through the start line (start x = 45, end x = 30), and that
+   for every drill the tracking frames run from the start to the end of the drill. In the data, the
+   OL wave's fast phase (speed above 4 yd/s) starts at median x = 44.7, ends at x = 29.5, covers a
+   median 15.9 yd in about 2.5 s, and runs to the very last frame in all 120 traces. The DB W-drill
+   shows the same shape (fast phase x 47.2 to 29.6, 19.9 yd, 3.0 s). The host's notes I have do not
+   describe the W-drill finish, so for that one it is consistent with a designed finish but not
+   confirmed.
+
+**Traps these plots expose**
+
+- **The same drill name can mean different movements.** DB back-pedal and 90-degree break: each
+  player has one trace, and the break goes to one of two sides (paths end near y = 50 or y = 2; the
+  host says each attempt differs, one per hash). OL long pull right: 42 of 93 players end above
+  y = 28 and 51 below it. Group by the direction the path actually takes before comparing players.
+  Pass-rush drill: players have two traces by design (the host: a 3-point stance from the right
+  and a 2-point stance from the left); I plotted the lowest attempt only.
+- **Traces can end mid-motion.** The WR slant is still gaining speed at its last frame, so a
+  drill's top speed is a floor for how fast he can go, not his peak.
+- **`attempt` is a label, not a counter.** DB back-pedal shows attempt numbers 1, 2, 5, 6, 7 though
+  each player has one trace.
+- **A few traces wander far off the course** (the faint grey lines); they should be flagged or
+  dropped before computing averages.
+- **Very short traces are rare.** 3-cone: 1 of 203 traces is under 30 frames (the minimum is 10).
+  Shuttle: 5 of 223 under 30 frames, 3 under 20. This answers the audit's open question: a handful
+  of unusable traces, not a systematic problem.
+
+---
+
+## 6. Next looks (menu; none is a topic)
+
+Remaining from the menu: (b) what each `player_play` outcome column means and how often it is filled;
+(c) in-game speed and acceleration by position next to Combine speeds (look A gives the Combine side:
+see the top speeds above); (d) how often the same OL/DL or WR/DB pair share a snap; (e) the remaining
+sensor-40 questions (year drift, the 222 dropped traces).
 
 ## Glossary
 
