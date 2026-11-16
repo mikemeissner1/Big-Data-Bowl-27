@@ -284,8 +284,9 @@ shuttle are done by every position (section 2 of the audit has coverage).
 **Traps these plots expose**
 
 - **The same drill name can mean different movements.** DB back-pedal and 90-degree break: each
-  player has one trace, and the break goes to one of two sides (paths end near y = 50 or y = 2; the
-  host says each attempt differs, one per hash). OL long pull right: 42 of 93 players end above
+  player has one trace, and the break goes to one of two sides (paths end near y = 50 or y = 2).
+  The host's notes I have do not say why; they only say that the *45-degree* version of this drill
+  has two attempts per player, one from each hash. OL long pull right: 42 of 93 players end above
   y = 28 and 51 below it. Group by the direction the path actually takes before comparing players.
   Pass-rush drill: players have two traces by design (the host: a 3-point stance from the right
   and a 2-point stance from the left); I plotted the lowest attempt only.
