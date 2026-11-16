@@ -154,9 +154,9 @@ vertical, broad jump or bench, because those were never sensor-tracked. The firs
 | 23:00:26.7 | 10.77 | -0.53 | 1.43 | 5.83 | 0.0 | 97.5 |
 | 23:00:26.8 | 10.93 | -0.50 | 2.10 | 6.55 | 0.028 | 94.7 |
 
-Two things to see. The Combine sits in its own field frame (here y is about -0.5, the lane, and
-`x` runs from about 10.7 to 51.8), so a Combine x, y cannot be compared with a game x, y.
-And look at `dis`: it says 0.005 yards in a frame where `s` is 0.96 yd/s (which means about 0.10
+Two things to see. The Combine uses the same coordinate system as the games, but a drill's x, y is
+just where it was set up (here y is about -0.5 and `x` runs from about 10.7 to 51.8), not a spot on a
+football field. And look at `dis`: it says 0.005 yards in a frame where `s` is 0.96 yd/s (which means about 0.10
 yards in 0.1 s). That is the Combine `dis` problem from the audit, visible on one row. Use `s`.
 
 ### Step 6: Combine vs game, side by side (top panels of the figure)
@@ -190,30 +190,42 @@ game top speed is observable from this data and is in the same units as the Comb
    shows up as negative EPA.
 4. **Tracking frames start a second before the snap and run a second past the whistle or score**,
    so "the length of the play" is something we compute from events, not from frame counts.
-5. **The Combine and the game use different field frames**, so do not mix their x, y. Speed (`s`)
-   is the only thing directly comparable, and in the Combine it must come from `s`, not `dis`.
+5. **The Combine and the game files share one coordinate system (same axes, same yards), but a
+   drill's x, y is just where the drill was set up** (the 40 runs from about x = 10 to x = 51 with y near
+   0), not a field location. Speed (`s`) is the quantity directly comparable between the two, and in
+   the Combine it must come from `s`, not `dis` (the host's answer: use x, y distance if you prefer).
 
 ---
 
 ## 4. Quick checks run along the way
 
-**Does the sensor 40 start in the middle of motion?** I guessed that the 0.36 s average
-sensor-vs-official gap (data audit, section 2) came from traces that begin before the athlete
-moves. The data does not support a simple version of that:
-- The traces **already show speed at the first frame**: median 0.62 yd/s (5th-95th percentile
-  0.48-0.86 yd/s) across 632 traces; only 35 of them start at 1 yd/s or more. They start a few
-  frames after the athlete has begun to move, at an x that varies (median 10.7, 5th-95th 9.9-11.4).
-- Thomas's gap is small (+0.08 s) though his first-frame speed (0.55) is typical, so first-frame
-  speed does not explain it. Across traces the correlation between first-frame speed and gap is
-  only -0.32.
-- Measuring to the x = 50 line instead of "40 yd past the first frame" gives an average gap of
-  +0.29 s with a larger spread (SD 0.23 s) and a worse correlation with the official time (0.77
-  vs 0.89), so the gap is not just a result of where I measured from.
-- **Reading:** the sensor clock and the official clock start at different, athlete-specific
-  moments. A proper test would detect each athlete's motion onset and re-time, then see whether the
-  gap shrinks. Not done yet. Treat sensor 40 times as a noisy relative measure until it is.
+**Does the sensor 40 start before the athlete moves? Yes, for about half of the gap.**
+(`uv run python -m bdb27.forty_check`; best attempt per player vs the official `forty`, which is
+itself a best attempt and cannot be matched to a specific trace, per the host.)
 
----
+*Correction (same day).* My first read of this was wrong. I tested first-frame speed (median 0.63
+yd/s, so traces do not start at rest) and concluded lead-in did not explain the gap. That was the
+wrong test: the host suggests starting the clock at the first frame above 1 yd/s, and a trace takes a
+median 0.20 s to get there. Re-timing that way:
+
+| Clock starts at | Traces that reach 40 yd | Mean gap, sensor minus official | SD | Correlation | 2023 / 2024 / 2025 gap |
+|---|---|---|---|---|---|
+| first sensor frame | 632 of 793 | +0.32 s (n = 381 players) | 0.13 | 0.913 | +0.27 / +0.33 / +0.35 |
+| first frame with speed > 1 yd/s | 571 of 793 | **+0.17 s** (n = 355) | 0.11 | **0.943** | +0.13 / +0.19 / +0.19 |
+
+- **Reading:** about **half** the gap is lead-in recorded before the athlete moves. After re-timing,
+  sensor and official times agree more tightly (correlation 0.913 to 0.943). The year-to-year drift
+  shrinks (a 0.08 s spread across years becomes 0.06 s) but does not vanish, so lead-in length
+  explains part of it, not all.
+- **What is still unexplained:** the remaining +0.17 s plausibly comes from how the official clock
+  starts and stops (reported, not confirmed: a human timer on first movement and a finish laser) and
+  from "best official attempt vs best tracked attempt". The remaining year drift is open.
+- **Caveat:** re-timing drops traces that stop before 40 yards from the new start (222 of 793, 28%),
+  so the comparison is on a subset. Another participant reported the same numbers independently
+  (median +0.17 s, 355 players), which is a good sign that this is the right definition.
+- **Thomas** (1 trace): +0.08 s with the first-frame start, so his trace is cleaner than average.
+- **For use:** a sensor 40 time is a usable relative measure only after a motion-onset re-time; do not
+  use the raw first-frame-to-last-frame times.
 
 ## 5. Next looks (menu; none is a topic)
 
@@ -221,7 +233,7 @@ See the thread for the current menu. Candidates: (a) Combine drill trace plots b
 (b) what each `player_play` outcome column means and how often it is filled; (c) in-game
 speed/acceleration distributions by position and how they compare to Combine speeds; (d) how often
 two tracked players meet on the same snap (OL vs DL, WR vs DB) and whether it is the same pairing;
-(e) the sensor-40 clock re-time test.
+(e) a deeper look at the sensor-40 clock (the motion-onset re-time in section 4 is done; what remains is the year drift and the dropped traces).
 
 ## Glossary
 
