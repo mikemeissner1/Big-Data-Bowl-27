@@ -384,12 +384,83 @@ precomputed `separation` and `cushion`.
 
 ---
 
-## 7. Next looks (menu; none is a topic)
+## 7. Look C: in-game speed and acceleration by position, next to the Combine
 
-Remaining: (c) in-game speed and acceleration by position next to Combine speeds (look A has the
-Combine side); (d) how often the same OL/DL or WR/DB pair share a snap (the cushion check in look B
-already shows WR/TE-DB pairs are common: 24,595 same-play pairs with a cushion on both rows);
-(e) the remaining sensor-40 questions.
+Code: `uv run python -m bdb27.ingame_speed` (runs in about a second: each player-play is reduced to a
+few numbers from the lazily scanned tracking files). Figures: `reports/figures/ingame_speed_by_position.png`
+and `reports/figures/ingame_vs_combine_speed.png`. **Cleaning:** 314,944 player-plays in the tracking;
+251,107 are regular season; 300 glitch plays removed (any frame above 12 yd/s, above 12 yd/s² or a step
+above 1.5 yd); 250,807 kept. **Reminder:** `a` is an acceleration *magnitude* (host), so it cannot show
+braking. Speeds are yd/s (multiply by 2.045 for mph).
+
+![In-game speed by position](../../reports/figures/ingame_speed_by_position.png)
+
+### 7.1 How fast do players go in games, compared with the Combine?
+
+| Group | Player-plays | Players | In-game top speed per play: median / 90th pct / max | Top acceleration per play: median / 90th pct | Combine 40 top speed: median (5th-95th pct), n |
+|---|---|---|---|---|---|
+| WR | 36,759 | 83 | 7.2 / 8.7 / 11.8 | 5.0 / 6.4 | 11.1 (10.7-11.5), 94 |
+| TE | 8,113 | 33 | 6.4 / 7.8 / 11.2 | 4.5 / 5.9 | 10.5 (10.1-11.0), 34 |
+| DB | 66,820 | 96 | 5.6 / 7.8 / 11.4 | 4.5 / 6.1 | 11.0 (10.5-11.5), 102 |
+| DL | 52,579 | 98 | 4.2 / 6.1 / 10.5 | 3.3 / 4.8 | 10.2 (9.1-10.9), 93 |
+| OL | 86,536 | 91 | 3.2 / 4.6 / 8.6 | 2.5 / 3.4 | 9.4 (9.0-10.0), 95 |
+
+- **A typical play is far slower than a Combine sprint.** The WR median play tops out at 7.2 yd/s
+  versus a Combine top of 11.1: about two-thirds. For OL it is a third (3.2 vs 9.4).
+- **Hitting full Combine speed in a game is rare.** The share of player-plays that reach **90%** of
+  the player's own Combine top speed is under 0.25% at every position (DB 0.22%, WR 0.19%, TE 0.07%,
+  DL 0.01%, OL 0.001%). Reaching **80%** happens on 7.4% of WR plays, 2.6% of DB, 2.3% of TE, 0.4%
+  of DL and 0.07% of OL plays.
+- **Why that makes sense:** the Combine top speed comes from a maximal straight 40-yard sprint; games
+  rarely call for 40 straight yards at full effort. WR rows are pass plays on which he ran a route.
+- The fastest game plays in the data (WR 11.8, DB 11.4 yd/s, about 24 mph) match the fastest Combine
+  traces, so game speed is on the same footing as Combine speed.
+- **The positions rank the same way in both settings** (WR, DB, TE, DL, OL), and in-game acceleration
+  follows the same order.
+
+### 7.2 Does a player's Combine speed show up in his game speed?
+
+![Combine top speed vs in-game speed](../../reports/figures/ingame_vs_combine_speed.png)
+
+Each dot is a player with at least 100 clean regular-season plays and a Combine 40 trace. Combine
+speed is his top speed in the 40 trace; in-game speed is the **95th percentile of his per-play top
+speeds** (a descriptive choice, so it is steadier than one maximum, which would rise with snap
+count; I have not made a decision note about it). The in-game value sits a median 2.9 yd/s below the
+Combine top speed.
+
+| Group | Players | Correlation (95% interval) | Correlation with weight removed |
+|---|---|---|---|
+| WR | 57 | **0.60** (0.40 to 0.74) | 0.55 |
+| TE | 18 | 0.36 (-0.13 to 0.71) | 0.42 |
+| DB | 62 | 0.25 (0.00 to 0.47) | 0.20 |
+| DL | 60 | **0.61** (0.43 to 0.75) | **0.15** |
+| OL | 56 | 0.14 (-0.12 to 0.39) | 0.12 |
+
+**How to read this (exploratory, not a result to build on yet):**
+- **WR is the one clear positive link** (0.60, interval well above 0) and it barely changes when body
+  weight is removed.
+- **DL looks as strong, but it is body size.** With weight removed it falls from 0.61 to 0.15. Within a
+  position, lighter linemen (edge rushers) are faster in both settings.
+- **DB** is weak (0.25, the interval just reaches 0). **TE and OL** show nothing distinguishable
+  from 0, partly because TE has 18 players and OL speed is limited by the job (3.2 yd/s median).
+- **Only about 18-62 players per panel, so every interval is wide.** These players are also a selected
+  group: they are the ones who got 100+ plays (draft position largely decides that, section 1 of the
+  audit), and the correlations ignore role, scheme and which plays a player happened to be on.
+- **What it does not say:** whether Combine speed predicts *performance*. It only says whether a
+  fast Combine sprint goes with a fast in-game top speed, which is a precondition for such a link.
+
+*How to explain it to a GM:* "A receiver's best game speed is about 80% of his Combine sprint speed,
+and the faster sprinters do tend to hit higher game speeds, but almost nobody reaches full Combine
+speed in a game."
+
+---
+
+## 8. Next looks (menu; none is a topic)
+
+Remaining: (d) how often the same OL/DL or WR/DB pair share a snap (look B found 24,595 same-play
+WR/TE-DB pairs with a cushion on both rows); (e) the remaining sensor-40 questions; and new ones from
+looks A-C: what a WR's route-level game speed looks like against the matching Combine route drill,
+and how in-game speed varies by role (pass rush vs run, route type).
 
 ## Glossary
 
