@@ -193,7 +193,7 @@ def figure_scatter(players: pl.DataFrame) -> tuple[str, pl.DataFrame]:
             }
         )
         ax.set_xlim(8.5, 12.0)
-        ax.set_ylim(4.5, 10.5)
+        ax.set_ylim(4.0, 10.5)
         ax.set_title(
             f"{g}  n = {len(x)}\nr = {r:.2f} ({lo:.2f} to {hi:.2f})",
             loc="left",
