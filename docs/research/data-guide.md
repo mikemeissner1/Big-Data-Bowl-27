@@ -302,12 +302,94 @@ shuttle are done by every position (section 2 of the audit has coverage).
 
 ---
 
-## 6. Next looks (menu; none is a topic)
+## 6. Look B: the `player_play` outcome columns, role by role
 
-Remaining from the menu: (b) what each `player_play` outcome column means and how often it is filled;
-(c) in-game speed and acceleration by position next to Combine speeds (look A gives the Combine side:
-see the top speeds above); (d) how often the same OL/DL or WR/DB pair share a snap; (e) the remaining
-sensor-40 questions (year drift, the 222 dropped traces).
+Code: `uv run python -m bdb27.outcome_columns` (regular season only: 249,269 player-plays; 168,062 of
+them are dropbacks, meaning `pass_result` is not empty, which is the host's rule). Percentages below
+are the share of that group's rows with a value. **Meaning** comes from the host's Kaggle answers
+(project notes, 2026-11-16) where I say so; where I say "plain reading", it is my reading of the name
+and the values, not from the dictionary.
+
+### What an empty cell can mean (three different things)
+
+1. **Filled with False when nothing happened.** `target` is filled on 100% of rows for every
+   position (OL, DL and DB are never targeted: 0.0% True; WR 18.4% True, TE 17.1%). `blitzing` is
+   filled on dropbacks for everyone (about 93-94% of dropback rows) and is False for almost everybody
+   who is not rushing. An empty cell would not mean "no" here; there are none.
+2. **Empty unless the event happened.** The tackle columns are filled only when the player got
+   credit: DL 6.6% and DB 8.7% of rows. Among those rows `tackle` = 1 and `assist` = 0 on 7,194,
+   `tackle` = 0 and `assist` = 1 on 4,494 (3 rows have both 0; 1 row has `tackle` = 2). So a null
+   tackle means "no credit", not "unknown". `rec_yards` and `yards_after_catch` are filled only on
+   catches (WR 11.6%, TE 12.2%); `time_to_pressure` only when there was pressure.
+3. **Empty because the role does not apply on that play.** The OL pass-block columns are 56.2% filled
+   overall but **93.4% of dropback rows**: they are empty on runs (and, per the host, when the lineman
+   had "no true blocking matchup"). There are **no run-block outcomes** for OL anywhere in the data.
+
+### Receivers (WR and TE rows exist only on plays where they ran a route)
+
+| Column | Filled | What it is | Notes |
+|---|---|---|---|
+| `route_ran` | 100% | route type: GO 7,694, HITCH 7,050, CROSS 5,487, IN 4,603, OUT 4,114, POST 4,038, CORNER 3,568, SLANT 2,730, FLAT 2,689, SCREEN 1,093, WHEEL 73, ANGLE 42 | the only route label, 12 values (a few stray rows for OL/DB) |
+| `target` | 100% | was he the intended receiver | 18.4% True (WR), 17.1% (TE) |
+| `rec_yards`, `yards_after_catch` | 11.6% WR, 12.2% TE | yards on a catch | WR mean 12.5 rec. yards, 4.6 after the catch |
+| `expected_yards_after_catch` | 16.7% / 16.0% | NFL model's expected YAC | filled on more rows than catches (a model value on throws) |
+| `separation_at_pass_forward` | 87.6% / 87.7% | yards to the nearest defender when the ball is thrown | host: computed against **all** on-field defenders before the data was cut to the 510; mean 3.1 (WR), 3.3 (TE) |
+| `cushion` | 94.7% WR, 79.4% TE | pre-snap gap to the primary coverage defender (host) | mean 6.1 (WR) |
+| `in_motion_at_ball_snap` | 100% | pre-snap motion | 7.3% True (WR), 5.4% (TE) |
+
+### Pass blockers (OL; on dropbacks)
+
+| Column | Filled | What it is | Notes |
+|---|---|---|---|
+| `pass_rushers_encountered` | 93.4% of OL dropback rows | how many rushers he met | mostly 1 (56,098), 0 on 2,568, 2 on 1,518, 3 on 2 |
+| `pressure_allowed` | same | he allowed a pressure (yes/no) | 8.4% True. Host: NA means no true blocking matchup |
+| `sack_allowed`, `extended_sack_allowed` | same | he allowed a sack | about 1% (the audit: 561 events); 0.5 values exist for shared sacks |
+| `peak_pressure_probability_allowed` | 89.2% of dropbacks | highest pressure probability during the play (plain reading) | mean 0.28 |
+| `time_to_pressure_allowed` | 7.9% of dropbacks | seconds to the pressure he allowed | only when pressure happened; mean 3.0 s |
+| `dropback_duration` | same as above | seconds of the dropback | a play-length number attached to his row; mean 3.0 s |
+
+### Pass rushers (DL; DB rows too when a DB rushes)
+
+| Column | Filled | What it is | Notes |
+|---|---|---|---|
+| `blitzing` | 93.8% of DL dropbacks | **was he rushing the passer** (host), not a scheme blitz | True on 94.7% of filled DL rows; on 2.5% of filled DB rows (DBs sent after the QB) |
+| `player_get_off` | DL 63.5% (82% of dropbacks) | get-off measure over the full play, based on the ball's position at the snap (host) | mean 1.01; ball position is not in the data; NA if he never crosses the line |
+| `sack` | 93.7% of DL dropbacks | sack credit | 1.0 on 398, 0.5 on 112, 0.0 on 36,926 filled DL rows |
+| `unblocked_pressure` | same | pressure while unblocked | 0.8% True |
+| `quick_pressure`, `time_to_pressure`, `time_to_qb_hurry` | 5.1% of DL rows | pressure timing | In this data `quick_pressure` = True exactly when `time_to_pressure` is 2.4 s or less (1,022 rows, 0.8-2.4 s); False when 2.5 s or more (2,428 rows, 2.5-9.6 s) |
+
+### Defenders (DB and DL)
+
+| Column | Filled | What it is | Notes |
+|---|---|---|---|
+| `coverage_assignment`, `..._at_snap` | DB 59.2%, DL 55.2% (about 94% of dropbacks) | the coverage job: MAN 10,172, then zone labels (deep third, quarters, curl-flat, hook-curl, flat, deep half, hole, prevent, deep free) | `NO_ASSIGNMENT` is 27,877 rows, almost all DL (27,075): rushers. 1,890 DL rows are not rushing and have real zone assignments |
+| `cushion` (DB) | 60.5% | a defender's pre-snap gap | filled on 23,101 rows with *no* assignment, so it is not tied to the assignment column. In 28% of same-play WR/TE-DB pairs (6,953 of 24,595) the two cushion values are identical to the decimal, so it is very likely the gap to the receiver he covers. Not confirmed |
+| `tackle`, `assist`, `tackle_for_loss`, `caused_forced_fumble`, `recovered_fumble` | DL 6.6%, DB 8.7% (fumble recovery 1.4%) | credit columns | `tackle_for_loss` is True on 15.7% of DL tackle rows and 3.6% of DB tackle rows |
+
+**Not in the data:** a defender's coverage outcome (completion or yards allowed when he was the
+covering defender), run-block outcomes, and anything about the ball or non-cohort players beyond the
+precomputed `separation` and `cushion`.
+
+### What this means for what could ever be measured
+
+- **WR/TE:** target, catch and yards are plentiful (about 18% of routes are targets), and route type
+  and separation exist. Per-route quality has to come from the 10 Hz tracking.
+- **OL:** a pass-block outcome exists on about 93% of dropbacks (pressure allowed 8.4%, sack 1%).
+  Nothing exists for run blocking.
+- **DL:** sack and unblocked pressure are rare events (about 1% each); pressure timing exists on
+  only 5% of rows. Tackles and tackles for loss are the common outcomes (6.6% of rows).
+- **DB:** only tackles and the assignment label. The cleanest coverage outcome (what the covered
+  receiver did) has to be rebuilt from `target`, `separation` and the receiver's own row when the
+  receiver happens to be one of the 510 too.
+
+---
+
+## 7. Next looks (menu; none is a topic)
+
+Remaining: (c) in-game speed and acceleration by position next to Combine speeds (look A has the
+Combine side); (d) how often the same OL/DL or WR/DB pair share a snap (the cushion check in look B
+already shows WR/TE-DB pairs are common: 24,595 same-play pairs with a cushion on both rows);
+(e) the remaining sensor-40 questions.
 
 ## Glossary
 
