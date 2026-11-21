@@ -413,8 +413,9 @@ braking. Speeds are yd/s (multiply by 2.045 for mph).
   of DL and 0.07% of OL plays.
 - **Why that makes sense:** the Combine top speed comes from a maximal straight 40-yard sprint; games
   rarely call for 40 straight yards at full effort. WR rows are pass plays on which he ran a route.
-- The fastest game plays in the data (WR 11.8, DB 11.4 yd/s, about 24 mph) match the fastest Combine
-  traces, so game speed is on the same footing as Combine speed.
+- The all-frames maximums above (WR 11.8, DB 11.4 yd/s, about 24 mph) are close to the fastest Combine
+  traces (11.85), **but see 7.3: the WR figure came from frames outside the snap-to-end window; inside
+  it the WR maximum is 10.8 yd/s.**
 - **The positions rank the same way in both settings** (WR, DB, TE, DL, OL), and in-game acceleration
   follows the same order.
 
@@ -452,6 +453,74 @@ Combine top speed.
 *How to explain it to a GM:* "A receiver's best game speed is about 80% of his Combine sprint speed,
 and the faster sprinters do tend to hit higher game speeds, but almost nobody reaches full Combine
 speed in a game."
+
+### 7.3 Stricter version: snap-to-end frames only, split by pass and run
+
+Code: `uv run python -m bdb27.ingame_speed_window` (about 4 s). Figure:
+`reports/figures/ingame_speed_by_playtype.png`.
+
+![In-game speed by play type](../../reports/figures/ingame_speed_by_playtype.png)
+
+**Definitions.** *Window* = from the `ball_snap` event to the last play-ending event
+(tackle, out of bounds, touchdown, incomplete pass, sack, kneel, spike, slide, safety, touchback,
+strip sack). Event timestamps agree across the players of a play in all but a handful of plays, and
+the median window is 5.0 s. **1,653 of 114,271 plays (1.5% of player-plays) have no play-ending
+event** (mostly touchdown catches, whose last event is the catch), so the window runs to the last
+tracked frame for them. *Pass* = `pass_result` is not empty (includes sacks and scrambles); *run* =
+empty. WR and TE rows are pass plays only. 247,931 clean regular-season player-plays remain (2,876
+had no window or no `player_play` row).
+
+**Did the window matter?** Barely, for typical plays: medians move by 0.05 yd/s or less (for example
+WR 7.26 to 7.26, DL 4.24 to 4.21, OL 3.16 to 3.13). In 6-9% of OL, DL and DB player-plays and about 2%
+of WR and TE player-plays, the all-frames top speed came from *outside* the window (pre-snap or after
+the whistle); the average overstatement is 0.01-0.04 yd/s but the 99th percentile is about 0.8 yd/s
+for OL, DL and DB. It matters most at the extreme: **the WR all-frames maximum of 11.8 yd/s was
+outside the window; inside it the WR maximum is 10.8 yd/s.**
+
+**Snap-to-end top speed by position and play type** (yd/s):
+
+| Group | Play type | Player-plays | Median / 90th pct / max | Median top accel. | Plays reaching 80% / 90% of own Combine top speed |
+|---|---|---|---|---|---|
+| WR | pass | 35,148 | 7.3 / 8.8 / 10.8 | 4.9 | 7.7% / 0.19% |
+| TE | pass | 7,480 | 6.4 / 7.8 / 11.2 | 4.5 | 2.5% / 0.08% |
+| DB | pass | 42,016 | **6.0** / 8.0 / 11.4 | 4.6 | 3.5% / 0.24% |
+| DB | run | 24,642 | **4.8** / 6.9 / 11.0 | 4.1 | 0.9% / 0.18% |
+| DL | pass | 30,784 | **4.6** / 6.3 / 10.2 | 3.5 | 0.5% / 0.01% |
+| DL | run | 21,631 | **3.5** / 5.8 / 10.5 | 2.8 | 0.2% / 0.02% |
+| OL | pass | 51,916 | 3.2 / 4.5 / 8.6 | 2.5 | 0.07% / 0% |
+| OL | run | 34,314 | 3.0 / 4.7 / 8.4 | 2.4 | 0.05% / 0% |
+
+- **Pass plays are faster than run plays for defenders:** DB median 6.0 vs 4.8, DL 4.6 vs 3.5. For OL
+  the two are about the same (3.2 vs 3.0).
+- **Reaching 80% of Combine speed happens about four times as often for DBs on pass plays (3.5%)
+  as on run plays (0.9%).** A DB's fastest running mostly comes from chasing receivers.
+
+**Combine top speed vs in-game speed, by play type** (players with at least 50 clean plays of
+that type; in-game speed = 95th percentile of snap-to-end per-play top speeds):
+
+| Group | Play type | Players | Correlation (95% interval) | With weight removed |
+|---|---|---|---|---|
+| WR | pass | 63 | **0.60** (0.42 to 0.74) | 0.56 |
+| TE | pass | 19 | 0.39 (-0.08 to 0.71) | 0.44 |
+| DB | pass | 63 | **0.33** (0.09 to 0.53) | 0.30 |
+| DB | run | 57 | -0.05 (-0.31 to 0.21) | -0.02 |
+| DL | pass | 62 | 0.62 (0.44 to 0.75) | 0.21 |
+| DL | run | 61 | 0.55 (0.35 to 0.71) | 0.04 |
+| OL | pass | 57 | 0.10 (-0.17 to 0.35) | 0.07 |
+| OL | run | 58 | 0.16 (-0.10 to 0.40) | 0.15 |
+
+- **WR is unchanged** (0.60 with the stricter window).
+- **DB: the link appears only on pass plays** (0.33, interval above 0) and is absent on run plays
+  (-0.05). That fits the DB's speed mostly being driven by running with receivers.
+- **DL is still body size** (0.62 and 0.55 fall to 0.21 and 0.04 with weight removed), on pass and run.
+- **TE and OL show nothing distinguishable from 0.** The same cautions as 7.2 apply: 19-63 players per
+  row, wide intervals, selected players, no role or scheme control.
+
+**Does `s` match the positions in the game files?** Yes, closely. Over 22.3 million consecutive-frame
+pairs, the speed implied by the change in x, y agrees with `s` with a median gap of 0.072 yd/s (90th
+percentile 0.20, 99th 0.42) and a correlation of 0.995. So `s` is a good speed in the game files too
+(unlike the Combine `dis`); it is not exactly the frame-to-frame step speed, and I have not looked
+into why (smoothing or sensor-derived speed are possible, unconfirmed).
 
 ---
 
