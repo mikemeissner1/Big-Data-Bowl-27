@@ -332,7 +332,7 @@ and the values, not from the dictionary.
 | `route_ran` | 100% | route type: GO 7,694, HITCH 7,050, CROSS 5,487, IN 4,603, OUT 4,114, POST 4,038, CORNER 3,568, SLANT 2,730, FLAT 2,689, SCREEN 1,093, WHEEL 73, ANGLE 42 | the only route label, 12 values (a few stray rows for OL/DB) |
 | `target` | 100% | was he the intended receiver | 18.4% True (WR), 17.1% (TE) |
 | `rec_yards`, `yards_after_catch` | 11.6% WR, 12.2% TE | yards on a catch | WR mean 12.5 rec. yards, 4.6 after the catch |
-| `expected_yards_after_catch` | 16.7% / 16.0% | NFL model's expected YAC | filled on more rows than catches (a model value on throws) |
+| `expected_yards_after_catch` | 16.7% / 16.0% | NFL model's expected YAC | filled on more rows than catches (5,923 vs 4,098 for WR); why is not stated |
 | `separation_at_pass_forward` | 87.6% / 87.7% | yards to the nearest defender when the ball is thrown | host: computed against **all** on-field defenders before the data was cut to the 510; mean 3.1 (WR), 3.3 (TE) |
 | `cushion` | 94.7% WR, 79.4% TE | pre-snap gap to the primary coverage defender (host) | mean 6.1 (WR) |
 | `in_motion_at_ball_snap` | 100% | pre-snap motion | 7.3% True (WR), 5.4% (TE) |
