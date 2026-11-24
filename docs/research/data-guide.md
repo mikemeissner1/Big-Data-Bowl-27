@@ -524,12 +524,107 @@ into why (smoothing or sensor-derived speed are possible, unconfirmed).
 
 ---
 
-## 8. Next looks (menu; none is a topic)
+## 8. Look D: pairs of tracked players on the same snap
 
-Remaining: (d) how often the same OL/DL or WR/DB pair share a snap (look B found 24,595 same-play
-WR/TE-DB pairs with a cushion on both rows); (e) the remaining sensor-40 questions; and new ones from
-looks A-C: what a WR's route-level game speed looks like against the matching Combine route drill,
-and how in-game speed varies by role (pass rush vs run, route type).
+Code: `uv run python -m bdb27.pairs` (about 2 s). Figure: `reports/figures/pairs_distances.png`.
+Regular season only; 92,318 plays have at least one tracked player. A *pair* is an offensive and a
+defensive tracked player on the same snap (offense = `team_abbr` equals `possession_team`).
+**Everything here uses both players' real positions**, which is only possible because both are among
+the 510.
+
+### 8.1 How many pairs exist
+
+| Pair type | Pairs | Plays | Offensive players | Defenders | Distinct player-vs-player pairs | Snaps per pair: median / 90th pct / max |
+|---|---|---|---|---|---|---|
+| WR/TE vs DB | 33,785 | 17,245 | 113 | 91 | 2,232 | 10 / 33 / 135 |
+| OL vs DL | 51,553 | 28,772 | 89 | 98 | 1,845 | 22 / 56 / 261 |
+
+By season (2023 / 2024 / 2025): WR/TE-DB 2,379 / 10,792 / 20,614 pairs, OL-DL 2,877 / 13,767 /
+34,909. The 2023 season has few because only the 2023 class (rookies) is tracked then; the staircase
+of section 3 applies. **Only some of these pairs are matchups**, which is what 8.2 and 8.3 measure.
+A "pair" is two Combine players on the same play, not necessarily two players facing each other.
+
+![Pair distances](../../reports/figures/pairs_distances.png)
+
+### 8.2 WR/TE vs DB: how many are real matchups?
+
+On pass plays with a `pass_forward` frame there are **29,364 pairs**. Two kinds of evidence:
+- **Cushion-linked pairs.** The receiver's and the DB's `cushion` values are identical to the decimal
+  (look B). This is very likely the NFL's pre-snap primary-coverage pair (inferred, not confirmed).
+- **Nearest at the throw.** Our distance between the two at the moment of the throw equals the NFL's
+  `separation_at_pass_forward` (within 0.05 yd), which means this DB was the nearest defender.
+
+| Group of pairs | Pairs | Share | Distance at the throw: 25th / median / 75th pct (yd) |
+|---|---|---|---|
+| Cushion-linked | 4,994 | 17.0% | 1.5 / 3.4 / 7.2 |
+| All other pairs | 24,370 | 83.0% | 10.5 / 17.3 / 24.3 |
+| DB is the nearest defender at the throw | 4,708 | 16.0% | n/a |
+| Both of the above | 3,175 | 10.8% | n/a |
+| Linked but not nearest at the throw | 1,819 | 6.2% | n/a |
+| Nearest but not linked | 1,533 | 5.2% | n/a |
+| **Either (a plausible matchup)** | **6,527** | **22.2%** | n/a |
+
+- **Most tracked pairs are two players far apart.** The median distance is 17 yd for non-linked
+  pairs, so they were simply on the same play.
+- **The plausible-matchup sample is 6,527 pairs**: 109 receivers, 86 DBs, 1,474 distinct
+  player-vs-player pairs. Linked pairs by season: 438 (2023), 1,748 (2024), 2,808 (2025).
+- **Man vs zone changes little.** 18.5% of pairs on man-coverage plays are cushion-linked vs 16.4% on
+  zone plays; nearest-at-the-throw is 19.4% vs 14.7%.
+- **Targets:** 4,331 targeted receivers have some tracked DB on the play, but the tracked DB is
+  the nearest defender on only **966** of those receiver-plays. There are 1,038 cushion-linked pairs
+  where the receiver was the target.
+
+**Checking the NFL's separation.** `separation_at_pass_forward` is the distance to the nearest
+defender at the throw: of 29,277 pairs with a value, **none** has a tracked DB closer than that
+(0.00%), and in all 4,708 cases where the DB is the nearest, our recomputed distance equals it
+exactly. So the definition is confirmed, and we can reproduce it only when the nearest defender
+happens to be tracked (about one pair in six).
+
+### 8.3 OL vs DL: how many are real matchups?
+
+Scope: dropbacks where the DL was rushing (`blitzing` is True, the host's "rushing the passer") and the
+OL has a pass-block row: **26,575 pairs**. Measure: the closest the two get in the first 3 seconds
+after the snap. The histogram has a spike at about 0.7 yd (blocking contact) and a dip near 2 yd;
+I use **2 yd or less as "engaged"** (a descriptive cutoff, not a decision).
+
+- **10,987 pairs (41.3%) are engaged**: 84 OL, 97 DL, 1,473 distinct player-vs-player pairs. The median
+  closest approach is 2.5 yd (10th-90th percentile 0.6-6.0).
+
+**Does engagement look like a real blocking assignment?** Compare the NFL's own OL outcome with
+whether the DL got pressure (`time_to_pressure` filled):
+
+| Engaged | DL got pressure | Pairs | OL charged with a pressure |
+|---|---|---|---|
+| No | No | 14,097 | 7.7% |
+| No | Yes | 1,491 | 15.0% |
+| Yes | No | 9,949 | 3.3% |
+| Yes | Yes | 1,038 | **61.9%** |
+
+When the two were engaged and the DL got pressure, the NFL charged the OL 62% of the time; when they
+were engaged and the DL did not, 3.3%. So the engagement rule picks out real blocking pairs. Both
+outcomes are NFL-derived (they are not independent of each other), so this validates my geometry
+rather than adding a new measurement.
+
+### 8.4 What this tells us (data facts, not a recommendation)
+
+- **Matchup data exists but is small and selected.** About 6.5K plausible WR/TE-DB pairs (109
+  receivers, 86 DBs) and 11K engaged OL-DL pairs, drawn only from 2023-25 players with enough Combine
+  tracking (the selection of section 1). These are mostly young players facing other young players.
+- **OL-DL pairs are well identified from geometry alone**; WR/TE-DB pairs are identified only
+  partly (one pair in four or five), because zone coverage and unlabeled assignments leave most tracked
+  DBs far from the receiver.
+- **Repeats are common:** median 10 snaps per WR/TE-DB pair and 22 per OL-DL pair, so pairs are not
+  independent rows (grouped validation by pair and by player matters).
+- **What this does not cover:** the same OL against a non-cohort rusher (no data), or a receiver
+  covered by a non-cohort DB (we only know his `separation` and `cushion`).
+
+---
+
+## 9. Next looks (menu; none is a topic)
+
+Remaining: a checkpoint summary ("what the data can and cannot support") now that the menu is
+mostly done; WR game speed by route type; the sensor-40 year drift; and, if useful, how many plausible
+matchup pairs each individual player has (the per-player sample size behind 8.4).
 
 ## Glossary
 
