@@ -65,3 +65,6 @@ Each decision is a note in `docs/decisions/` (copy `TEMPLATE.md`). Index:
 | # | Decision | Status |
 |---|---|---|
 | 0001 | Environment and repo tooling: uv, `src/` layout, polars + pandas, notebooks via jupytext | decided 2026-11-08 |
+| 0002 | Treat `NA` as missing, full-file type guess, date parsing | decided 2026-11-14 |
+| 0003 | How to define "missed the slot" for an offensive lineman | proposed 2026-12-06 |
+| 0004 | Movement traits to test for OL and how to combine them | proposed 2026-12-06 |
